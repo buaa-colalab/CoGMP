@@ -1,0 +1,146 @@
+name: corpbevt_static_vq
+root_dir: '${OPV2V_DATA_ROOT}/train'
+validate_dir: '${OPV2V_DATA_ROOT}/validate'
+
+
+train_params:
+  batch_size: &batch_size 4
+  epoches: &epoches 50
+  eval_freq: 5
+  save_freq: 5
+  max_cav: &max_cav 5
+  visible: true
+  fix_to_diffusion: true
+  background_channel: true
+
+
+fusion:
+  core_method: 'CamLateFusionDataset'
+  args: []
+
+
+data_augment: []
+add_data_extension: ['bev_dynamic.png', 'bev_static.png', 'bev_lane.png', 'bev_visibility.png', 'bev_visibility_corp.png']
+
+# preprocess-related
+preprocess:
+  core_method: 'RgbPreprocessor'
+  args:
+    bgr2rgb: true
+    resize_x: &image_width 512
+    resize_y: &image_height 512
+    mean: [0.485, 0.456, 0.406]
+    std: [0.229, 0.224, 0.225]
+  # object evaluation range
+  cav_lidar_range: &cav_lidar [-50, -50, -3, 50, 50, 1]
+
+
+# anchor box related
+postprocess:
+  core_method: 'CameraBevPostprocessor'
+  anchor_args:
+    cav_lidar_range: *cav_lidar
+  order: 'hwl'
+  max_num: 100
+  nms_thresh: 0.15
+
+model:
+  core_method: fax_fused_transformer_ldm
+  args:
+    target: &target 'static'
+    max_cav: *max_cav
+    encoder:
+      num_layers: 34
+      pretrained: true
+      image_width: *image_width
+      image_height: *image_height
+      id_pick: [1, 2, 3]
+
+    decoder:
+      input_dim: 128
+      num_layer: 3
+      num_ch_dec: &decoder_block [32, 64, 128]
+
+    fax:
+      dim: [128, 128, 128]
+      middle: [2, 2, 2]
+      bev_embedding:
+        sigma: 1.0
+        bev_height: 256
+        bev_width: 256
+        h_meters: 100
+        w_meters: 100
+        offset: 0.0
+        upsample_scales: [2, 4, 8]
+
+      cross_view:
+        image_height: *image_height
+        image_width: *image_width
+        no_image_features: False
+        skip: True
+        heads: [4, 4, 4]
+        dim_head: [32, 32, 32]
+        qkv_bias: True
+
+      cross_view_swap:
+        rel_pos_emb: False
+        q_win_size: [ [ 16, 16 ], [ 16, 16 ], [ 32, 32 ] ]
+        feat_win_size: [ [ 8, 8 ], [ 8, 8 ], [ 16, 16 ] ]
+        bev_embedding_flag: [ true, false, false ]
+
+      self_attn:
+        dim_head: 32
+        dropout: 0.1
+        window_size: 32
+
+    sttf: &sttf
+      resolution: 0.390625
+      downsample_rate: 8
+      use_roi_mask: true
+      max_cav: *max_cav
+
+    seg_head_dim: 32
+    output_dynamic_class: 2
+    output_static_class: 3
+
+    vae:
+      vae_cfg_path: opencood/hypes_yaml/ldm/autoencoder_segvq_32x32x64.yaml
+      checkpoint_path: ""
+      downsampler:
+        input_dim: 128
+        kernal_size:
+          - 3
+          - 3
+          - 1
+        dim:
+          - 128
+          - 128
+          - 128
+        stride:
+          - 1
+          - 1
+          - 1
+        padding:
+          - 1
+          - 1
+          - 0
+loss:
+  core_method: kd_loss
+  args:
+    loss_type: 'ce'
+    seg_loss_weight: 20.0
+    kd_loss_weight: 1.0
+
+optimizer:
+  core_method: AdamW
+  lr: 2e-4
+  args:
+    eps: 1e-10
+    weight_decay: 1e-2
+
+lr_scheduler:
+  core_method: cosineannealwarm
+  epoches: *epoches
+  warmup_lr: 2e-5
+  warmup_epoches: 10
+  lr_min: 5e-6

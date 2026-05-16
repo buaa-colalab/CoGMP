@@ -1,0 +1,91 @@
+model:
+  base_learning_rate: 1.0e-06
+  target: ldm.models.diffusion.ddpm.LatentDiffusion
+  params:
+    linear_start: 0.0015
+    linear_end: 0.0205
+    log_every_t: 100
+    timesteps: 400
+    loss_type: l1
+    first_stage_key: image
+    cond_stage_key: bev_features
+    parameterization: "x0"
+    image_size: 32
+    channels: 64
+    concat_mode: False
+    conditioning_key: &cond_type controlnet
+    cond_stage_trainable: True
+    unet_config:
+      target: ldm.modules.diffusionmodules.openaimodel.UNetModel
+      params:
+        image_size: 32
+        in_channels: 64
+        out_channels: 64
+        model_channels: 128
+        attention_resolutions:
+        - 32
+        - 16
+        - 8
+        num_res_blocks: 2
+        channel_mult:
+        - 1
+        - 4
+        - 8
+        num_heads: 8
+    first_stage_config:
+      target: ldm.models.autoencoder.VQModelInterface
+      params:
+        ckpt_path: ""
+        embed_dim: 64
+        n_embed: 128
+        ddconfig:
+          double_z: False
+          z_channels: 64
+          resolution: 256
+          in_channels: 3
+          out_ch: 3
+          ch: 128
+          ch_mult: [ 1,1,2,2]
+          num_res_blocks: 2
+          attn_resolutions: []
+          dropout: 0.0
+        lossconfig:
+          target: torch.nn.Identity
+    cond_stage_config:
+      target: ldm.modules.encoders.modules.BEVEmbedder
+      params:
+        bev_config_name: ""
+        bev_ckpt_path: ""
+        epoch_id: 96
+        train_bev: False
+        fuse: True
+        cond_type: *cond_type
+        input_dim: 64
+        out_channels: [128, 512, 1024]    # model_channels * [channel_mult]
+        bev_warper:
+          resolution: 0.390625 # m/pixel for BEV feature maps
+          downsample_rate: 8   # downsample by 16 factor
+          max_cav: 5
+        reduce_type: conv
+        shuffle: True
+        ego_dropout: False
+        random_mask: 0
+        bev_model_name: fax_fused_transformer_ldm_coop
+
+
+data:
+  target: main.DataModuleFromConfig_bev
+  params:
+    batch_size: 2
+    num_workers: 8
+    data_config_name: opencood/hypes_yaml/opcamera/corpbevt_static.yaml
+    train: True
+    validation: True
+
+
+lightning:
+  trainer:
+    accelerator: ddp
+    gpus: 0,1,2,3
+    max_epochs: 20
+    find_unused_parameters: false

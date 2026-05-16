@@ -1,0 +1,13 @@
+matplotlib
+numpy
+open3d
+opencv-python
+cython
+tensorboardX
+shapely
+einops
+cumm
+pytorch-lightning==1.4.2
+omegaconf==2.0.6
+torchmetrics===0.6.0
+transformers==4.11.3

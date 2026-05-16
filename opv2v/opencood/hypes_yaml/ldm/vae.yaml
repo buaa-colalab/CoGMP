@@ -1,0 +1,55 @@
+model:
+  base_learning_rate: 4.5e-6
+  target: opencood.models.vae.models.vqgan.VQSegmentationModel
+  params:
+    embed_dim: 64
+    n_embed: 128
+    monitor: val/total_loss
+    n_labels: 3
+    ddconfig:
+      double_z: False
+      z_channels: 64
+      resolution: 256
+      in_channels: 3
+      out_ch: 3
+      ch: 128
+      ch_mult: [ 1,1,2,2]  # num_down = len(ch_mult)-1
+      num_res_blocks: 2
+      attn_resolutions: []
+      dropout: 0.0
+      cross_entropy: False
+      
+    lossconfig:
+      target: opencood.models.vae.modules.losses.segmentation.BCELossWithQuant
+      params:
+        codebook_weight: 1.0
+
+data:
+  target: main.DataModuleFromConfig
+  params:
+    batch_size: 8
+    num_workers: 2
+    wrap: False
+    train:
+      target: ldm.data.opv2v.Opv2vTrain
+      params:
+        data_root: '${OPV2V_DATA_ROOT}/train/'
+        data_names: ['lane', 'static']
+        size: 256
+        background_channel: True
+        use_aug: True
+    validation:
+      target: ldm.data.opv2v.Opv2vTest
+      params:
+        data_root: '${OPV2V_DATA_ROOT}/validate/'
+        data_names: ['lane', 'static']
+        size: 256
+        background_channel: True
+
+
+lightning:
+  trainer:
+    accelerator: ddp
+    gpus: 0,1,2,3
+    max_epochs: 20
+    find_unused_parameters: false
