@@ -24,6 +24,9 @@
         <a href="https://openaccess.thecvf.com/content/CVPR2025/papers/Fu_Generative_Map_Priors_for_Collaborative_BEV_Semantic_Segmentation_CVPR_2025_paper.pdf" target="_blank">
         <img src="https://img.shields.io/badge/Paper-CVPR%202025-b31b1b.svg">
         </a>
+        <a href="https://buaa-colalab.github.io/cogmp_page/" target="_blank">
+        <img src="https://img.shields.io/badge/Project-Page-green">
+        </a>
         <a href="#citation">
         <img src="https://img.shields.io/badge/Cite-BibTeX-blue">
         </a>
@@ -135,8 +138,8 @@ If you find this work useful, please consider citing our paper:
 ```bibtex
 @INPROCEEDINGS{CoGMP,
   author={Fu, Jiahui and Gong, Yue and Wang, Luting and Zhang, Shifeng and Zhou, Xu and Liu, Si},
-  booktitle={CVPR},
   title={Generative Map Priors for Collaborative BEV Semantic Segmentation},
+  booktitle={CVPR},
   year={2025},
 }
 ```
